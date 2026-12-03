@@ -31,6 +31,7 @@ const DEFAULTS = {
   traffic_refresh_minutes: 5,
   radar_refresh_minutes: 5,
   show_people: true,
+  show_names: true, // false = avatars only, no name text on the people markers
   entities: null, // null = every person with GPS + every device_tracker with GPS not owned by a person
   show_zones: false,
   show_quakes: true,
@@ -140,7 +141,7 @@ export function validateConfig(input) {
   if (c.radar_source === "nexrad" && c.radar_step_minutes % 5) fail("'radar_step_minutes' must be a multiple of 5 for radar_source nexrad");
   if (c.radar_source === "auto" && c.radar_detail_source === "nexrad" && c.radar_step_minutes % 5) fail("'radar_step_minutes' must be a multiple of 5 when automatic radar uses NEXRAD");
   num(c, "radar_opacity", 0, 1); num(c, "frame_ms", 100, 5000);
-  for (const k of ["show_quakes", "full_height", "show_people", "show_zones", "radar_smoothing", "dark", "show_flow", "show_incidents", "show_radar", "show_home_marker", "autoplay"]) bool(c, k);
+  for (const k of ["show_quakes", "full_height", "show_people", "show_names", "show_zones", "radar_smoothing", "dark", "show_flow", "show_incidents", "show_radar", "show_home_marker", "autoplay"]) bool(c, k);
   if (typeof c.tomtom_key !== "string") fail("'tomtom_key' must be a string");
   if (!["nowcoast", "nexrad", "rainviewer", "auto"].includes(c.radar_source)) fail("'radar_source' must be 'nowcoast', 'nexrad', 'rainviewer' or 'auto'");
   if (c.flow_style != null && !FLOW_STYLES.includes(c.flow_style)) fail(`'flow_style' must be one of ${FLOW_STYLES.join(", ")}`);
@@ -189,6 +190,7 @@ ha-card { overflow:hidden; position:relative; }
   justify-content:center; font:600 15px system-ui,sans-serif; color:#333; }
 .pill .av { position:relative; overflow:hidden; }
 .pill .av img { position:absolute; inset:0; width:40px; height:40px; object-fit:cover; border-radius:50%; image-rendering:auto; }
+.pill.noname { padding:0 1px; }
 .pill .nm { font:600 15px/1 system-ui,sans-serif; max-width:170px; overflow:hidden; text-overflow:ellipsis; }
 .people-group { width:auto !important; height:auto !important; background:none; border:0; }
 .people-group .bubble { position:absolute; left:0; bottom:10px; transform:translateX(-50%); display:flex; flex-direction:column; gap:4px; padding:5px;
@@ -212,6 +214,7 @@ const LABELS = {
   radar_step_minutes: "Frame step (min)", radar_opacity: "Radar opacity",
   traffic_refresh_minutes: "Traffic refresh (min)", radar_refresh_minutes: "Radar refresh (min)",
   show_radar: "Radar", show_flow: "Traffic flow", show_incidents: "Traffic incidents", show_people: "People",
+  show_names: "Show names",
   entities: "People to show", show_zones: "Show zones",
   show_quakes: "Earthquakes", quake_min_magnitude: "Min magnitude", quake_radius: "Radius", quake_units: "Units", quake_refresh_minutes: "Quake refresh (min)",
   dark: "Dark map", radar_smoothing: "Smooth NEXRAD", autoplay: "Autoplay radar", show_home_marker: "Home marker",
@@ -322,6 +325,7 @@ class MapOverlayCard extends HTMLElement {
           { name: "show_flow", selector: { boolean: {} } },
           { name: "show_incidents", selector: { boolean: {} } },
           { name: "show_people", selector: { boolean: {} } },
+          { name: "show_names", selector: { boolean: {} } },
           { name: "show_quakes", selector: { boolean: {} } },
         ] },
         { type: "expandable", name: "", title: "Earthquakes", schema: [
@@ -434,7 +438,7 @@ class MapOverlayCard extends HTMLElement {
   _pill(d) {
     // <img> over the initials; if the picture fails to load, it removes itself and the initials show.
     const av = `<span class="av">${esc(initials(d.name))}${d.pic ? `<img src="${esc(d.pic)}" alt="" draggable="false" width="40" height="40" decoding="async" onload="window.__mocSharpen && window.__mocSharpen(this)" onerror="console.warn('map-overlay-card: picture failed to load', this.src); this.remove()">` : ""}</span>`;
-    return `<span class="pill" data-id="${esc(d.id)}" title="${esc(d.name)}">${av}<span class="nm">${esc(d.name)}</span></span>`;
+    return `<span class="pill${this._config.show_names ? "" : " noname"}" data-id="${esc(d.id)}" title="${esc(d.name)}">${av}${this._config.show_names ? `<span class="nm">${esc(d.name)}</span>` : ""}</span>`;
   }
 
   // Group people whose markers would overlap at the current zoom into one callout
@@ -444,7 +448,7 @@ class MapOverlayCard extends HTMLElement {
     for (const m of this._markers) this._peopleLayer.removeLayer(m);
     this._markers = []; this._people = new Map();
     const pts = this._peopleData.map((d) => ({ d, p: this._map.latLngToLayerPoint([d.lat, d.lon]) }));
-    const near = (a, b) => Math.abs(a.y - b.y) < PILL_H && Math.abs(a.x - b.x) < PILL_W;
+    const near = (a, b) => Math.abs(a.y - b.y) < PILL_H && Math.abs(a.x - b.x) < (this._config.show_names ? PILL_W : PILL_H);
     const groups = [];
     for (const it of pts) {
       const g = groups.find((gr) => gr.items.some((o) => near(o.p, it.p)));
@@ -990,7 +994,7 @@ class MapOverlayCard extends HTMLElement {
 // Only keys the user actually changes (or already had) are written back, so the
 // saved config stays minimal and never gains home coordinates unless the pin is set.
 const FORM_DEFAULT_KEYS = ["zoom", "height", "radar_source", "radar_detail_source", "radar_hours", "radar_step_minutes", "radar_opacity",
-  "traffic_refresh_minutes", "radar_refresh_minutes", "show_radar", "show_flow", "show_incidents", "show_people",
+  "traffic_refresh_minutes", "radar_refresh_minutes", "show_radar", "show_flow", "show_incidents", "show_people", "show_names",
   "show_zones", "show_quakes", "quake_min_magnitude", "quake_refresh_minutes", "quake_units", "full_height", "dark", "autoplay", "show_home_marker", "radar_smoothing"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function formData(config) {
