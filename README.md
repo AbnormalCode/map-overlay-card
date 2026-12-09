@@ -107,6 +107,7 @@ In a sections view the card starts full width and fills the screen height (**Ful
 | Traffic refresh (min) | `traffic_refresh_minutes` | 5 | How often traffic tiles reload |
 | People | `show_people` | on | People layer on when the map opens |
 | Show names | `show_names` | on | Turn off to show only the picture or initials, with no name text |
+| Marker size (px) | `marker_size` | 40 | Diameter of the picture on people markers, 20 to 100. Names scale with it |
 | People to show | `entities` | everyone with GPS | Pick `person` / `device_tracker` entities |
 | Show zones | `show_zones` | off | Draw your [zones](https://www.home-assistant.io/integrations/zone/) |
 | Names / Pictures | `people` | none | Per-person name and picture |
